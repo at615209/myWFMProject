@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>myWFM | Manager Dashboard</title>
+    <style>
+        :root {
+            --primary-purple: #bc13fe;
+            --bg-dark: #07070c;
+            --card-bg: #12121f;
+            --success: #00ff88;
+            --warning: #ffcc00;
+            --danger: #ff4d4d;
+            --text-muted: #a0a0c0;
+            --accent: #00d4ff;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #fff;
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+        }
+
+        .sidebar { display: flex; flex-direction: column; gap: 20px; }
+        .main-view { display: flex; flex-direction: column; gap: 20px; }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid rgba(188, 19, 254, 0.2);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+
+        .card-header { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 15px; letter-spacing: 1px; font-weight: bold; display: flex; justify-content: space-between; }
+
+        /* SLA Forecast Slider */
+        .slider-container { margin-top: 10px; }
+        input[type=range] { width: 100%; accent-color: var(--primary-purple); cursor: pointer; }
+
+        /* Quarterly Performance Chart Simulation */
+        .chart-container {
+            height: 150px;
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            padding: 10px 0;
+        }
+        .bar { flex: 1; background: linear-gradient(to top, var(--primary-purple), var(--accent)); border-radius: 4px 4px 0 0; transition: height 0.5s ease; }
+
+        /* Escalation Task List */
+        .escalation-item {
+            background: rgba(255, 77, 77, 0.1);
+            border: 1px solid var(--danger);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+
+        .btn-group { display: flex; gap: 10px; margin-top: 10px; }
+        .btn { padding: 8px 15px; border-radius: 5px; border: none; cursor: pointer; font-weight: bold; font-size: 0.8rem; }
+        .btn-resolve { background: var(--success); color: #000; }
+        .btn-deny { background: var(--danger); color: #fff; }
+
+        /* Metrics */
+        .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+        .metric-box { text-align: center; padding: 15px; background: rgba(0, 212, 255, 0.05); border-radius: 10px; border: 1px solid rgba(0, 212, 255, 0.1); }
+        .metric-num { font-size: 1.8rem; font-weight: bold; display: block; color: var(--accent); }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <div class="card">
+        <div class="card-header">SLA Forecast Amendment</div>
+        <p style="font-size: 0.8rem; color: var(--text-muted);">Adjust target SLA to modify headcount requirements.</p>
+        <div class="slider-container">
+            <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                <span>Target SLA</span><span id="sla-val" style="color:var(--accent); font-weight:bold;">92%</span>
+            </div>
+            <input type="range" min="80" max="99" value="92" oninput="updateSLA(this.value)">
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Quarterly Performance (Live)</div>
+        <div class="chart-container" id="q-chart">
+            <div class="bar" style="height: 70%;"></div>
+            <div class="bar" style="height: 85%;"></div>
+            <div class="bar" style="height: 60%;"></div>
+            <div class="bar" style="height: 90%;"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:0.7rem; color:var(--text-muted);">
+            <span>Week 1</span><span>Week 2</span><span>Week 3</span><span>Week 4</span>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Manager Alerts</div>
+        <div id="alerts" style="font-size: 0.8rem;">
+            <div style="margin-bottom:10px; color:var(--warning);">⚠️ High Shrinkage in Team Beta (14%)</div>
+            <div style="color:var(--success);">✅ Quarterly Goal Reached - Site Alpha</div>
+        </div>
+    </div>
+</div>
+
+<div class="main-view">
+    <div class="card metrics-grid">
+        <div class="metric-box"><span class="metric-num">120</span><small>Total Org Headcount</small></div>
+        <div class="metric-box"><span class="metric-num" id="req-heads">105</span><small>Required for SLA</small></div>
+        <div class="metric-box"><span class="metric-num" style="color:var(--success)">112</span><small>Live Available</small></div>
+        <div class="metric-box"><span class="metric-num" style="color:var(--accent)">+7</span><small>Org Buffer</small></div>
+    </div>
+
+    <div class="card">
+        <div class="card-header" style="color:var(--danger)">🔥 Critical Escalations</div>
+        <div id="escalation-list">
+            <div class="escalation-item" id="esc-1">
+                <div style="display:flex; justify-content:space-between;">
+                    <strong>Escalation: Agent Atanu S.</strong>
+                    <span style="font-size:0.7rem; background:var(--danger); padding:2px 5px; border-radius:3px;">HIGH RISK</span>
+                </div>
+                <p style="font-size:0.85rem; margin:10px 0;">Reason: Leave request rejected by TL due to coverage, but agent cites medical emergency. TL has escalated for final Manager decision.</p>
+                <div class="btn-group">
+                    <button class="btn btn-resolve" onclick="resolveEsc('esc-1', 'Approved')">Overrule & Approve</button>
+                    <button class="btn btn-deny" onclick="resolveEsc('esc-1', 'Denied')">Uphold TL Decision</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Team Lead Overview</div>
+        <table style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+            <thead>
+                <tr style="text-align:left; border-bottom:1px solid #333;">
+                    <th style="padding:10px;">TL Name</th>
+                    <th>Team Size</th>
+                    <th>Current Shrinkage</th>
+                    <th>SLA Contribution</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr style="border-bottom:1px solid #222;">
+                    <td style="padding:10px;">TL - Rajesh</td>
+                    <td>25</td>
+                    <td style="color:var(--success)">8.2%</td>
+                    <td>94%</td>
+                </tr>
+                <tr style="border-bottom:1px solid #222;">
+                    <td style="padding:10px;">TL - Simran</td>
+                    <td>22</td>
+                    <td style="color:var(--warning)">11.5%</td>
+                    <td>89%</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="card">
+    <div class="card-header">
+        <span>Team Roster: Live Availability & Risk Zones</span>
+        <span style="font-size: 0.7rem; color: var(--warning);">View: Monthly / Weekly</span>
+    </div>
+    <div style="overflow-x: auto;">
+        <table class="roster-table" style="min-width: 800px;">
+            <thead>
+                <tr id="roster-header">
+                    <th>Agent Name</th>
+                    </tr>
+            </thead>
+            <tbody id="team-roster-body">
+                </tbody>
+        </table>
+    </div>
+    <div style="margin-top: 15px; display: flex; gap: 20px; font-size: 0.7rem;">
+        <span><span style="color: var(--success);">●</span> Available</span>
+        <span><span style="color: var(--danger);">●</span> On Leave</span>
+        <span><span style="color: var(--warning);">●</span> Risk (Low Coverage)</span>
+    </div>
+</div>
+</div>
+
+<script>
+    function updateSLA(val) {
+        document.getElementById('sla-val').innerText = val + "%";
+        
+        // Logic: Lowering SLA target reduces required headcount 
+        const baseHeads = 110;
+        const diff = (val - 90) * 2; 
+        document.getElementById('req-heads').innerText = baseHeads + diff;
+        
+        // Update bars to simulate performance shift
+        const bars = document.querySelectorAll('.bar');
+        bars.forEach(bar => {
+            bar.style.height = Math.floor(Math.random() * 40 + 50) + "%";
+        });
+    }
+
+    function resolveEsc(id, action) {
+        const item = document.getElementById(id);
+        item.innerHTML = `<div style="text-align:center; color:var(--success); padding:10px;">Escalation ${action} and Closed.</div>`;
+        setTimeout(() => item.remove(), 2000);
+    }
+
+    // Live update simulation for "Quarterly View" 
+    setInterval(() => {
+        const bars = document.querySelectorAll('.bar');
+        const randomBar = bars[Math.floor(Math.random() * bars.length)];
+        randomBar.style.height = Math.floor(Math.random() * 30 + 60) + "%";
+    }, 4000);
+    // 🔴 LISTEN FOR ESCALATIONS
+window.addEventListener("storage", e => {
+    if(e.key !== "MANAGER_ESCALATION") return;
+
+    const esc = JSON.parse(e.newValue);
+    const list = document.getElementById("escalation-list");
+
+    const item = document.createElement("div");
+    item.className = "escalation-item";
+    item.innerHTML = `
+      <strong>${esc.agent}</strong>
+      <p>Status: ${esc.status}</p>
+      <p>Suggested: ${esc.suggestion || "N/A"}</p>
+      <div class="btn-group">
+        <button class="btn-resolve"
+          onclick="finalDecision(this,'Approved')">Approve</button>
+        <button class="btn-deny"
+          onclick="finalDecision(this,'Rejected')">Reject</button>
+      </div>
+    `;
+    list.prepend(item);
+});
+function finalDecision(btn, decision){
+    btn.closest(".escalation-item").innerHTML =
+      `<div style="color:var(--success)">Final decision: ${decision}</div>`;
+}
+function buildTeamRoster() {
+        const header = document.getElementById('roster-header');
+        const body = document.getElementById('team-roster-body');
+        const agents = ["Atanu S.", "Rahul M.", "Priya K.", "Suresh V.", "Ananya R."];
+        
+        // Create headers for 15 days
+        for(let d=1; d<=15; d++) {
+            let th = document.createElement('th');
+            th.innerText = d;
+            header.appendChild(th);
+        }
+
+        // Create rows for each agent
+        agents.forEach(name => {
+            let tr = document.createElement('tr');
+            tr.innerHTML = `<td><strong>${name}</strong></td>`;
+            
+            for(let d=1; d<=15; d++) {
+                let statusRand = Math.random();
+                let cellContent = "";
+                
+                if(statusRand < 0.1) {
+                    cellContent = `<span style="color:var(--danger)">L</span>`; // Leave 
+                } else if(statusRand < 0.2) {
+                    cellContent = `<span style="color:var(--warning)">M</span>`; // Morning Shift [cite: 15]
+                } else {
+                    cellContent = `<span style="color:var(--success)">A</span>`; // Available
+                }
+                
+                tr.innerHTML += `<td style="text-align:center; border: 1px solid #2a2a40;">${cellContent}</td>`;
+            }
+            body.appendChild(tr);
+        });
+    }
+
+    // Call this inside window.onload
+    buildTeamRoster();
+    // Listener for Global Alerts from WFM Admin
+window.addEventListener('storage', (e) => {
+    if (e.key === 'wfm_global_alert') {
+        const alertData = JSON.parse(e.newValue);
+        displayGlobalPopup(alertData);
+    }
+});
+
+function displayGlobalPopup(data) {
+    // Create a high-priority emergency overlay
+    const overlay = document.createElement('div');
+    overlay.style.cssText = `
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(255, 0, 0, 0.2); backdrop-filter: blur(5px);
+        display: flex; justify-content: center; align-items: center; z-index: 9999;
+    `;
+
+    overlay.innerHTML = `
+        <div style="background: #000; border: 2px solid #ff4d4d; padding: 30px; border-radius: 15px; 
+                    box-shadow: 0 0 50px #ff4d4d; text-align: center; max-width: 400px;">
+            <h2 style="color: #ff4d4d; margin-top: 0; letter-spacing: 2px;">⚠️ CRITICAL SYSTEM ALERT</h2>
+            <p style="font-size: 1.2rem; margin: 20px 0;">${data.text}</p>
+            <small style="color: #888;">Sent at: ${data.time}</small>
+            <button onclick="this.parentElement.parentElement.remove()" 
+                    style="margin-top: 25px; padding: 10px 20px; background: #ff4d4d; color: #fff; 
+                           border: none; border-radius: 5px; cursor: pointer; font-weight: bold; width: 100%;">
+                ACKNOWLEDGE & CLOSE
+            </button>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+}
+function syncHeadcount() {
+    const employeeList = JSON.parse(localStorage.getItem('wfm_employees')) || [];
+    const totalCount = employeeList.length + 5; // Adding 5 to account for your initial dummy data
+    
+    // Update any element with these IDs if they exist on the current page
+    const countDisplay = document.querySelector('.metric-num'); // First metric usually is Headcount
+    if (countDisplay) {
+        countDisplay.innerText = totalCount;
+    }
+
+    // If a roster table exists on this page, add the new rows
+    const rosterBody = document.getElementById('team-roster-body') || document.getElementById('roster-body');
+    if (rosterBody) {
+        // Only append the NEWLY added employees
+        employeeList.forEach(emp => {
+            if (!document.getElementById(emp.id)) {
+                const tr = document.createElement('tr');
+                tr.id = emp.id;
+                tr.innerHTML = `<td><strong>${emp.name}</strong></td>` + 
+                               `<td>${emp.status}</td>` + 
+                               `<td>${emp.shift}</td>`;
+                rosterBody.appendChild(tr);
+            }
+        });
+    }
+}
+
+// Run sync on load and whenever storage changes
+window.onload = () => {
+    if(typeof buildTeamRoster === 'function') buildTeamRoster(); // Your existing function
+    syncHeadcount();
+};
+
+window.addEventListener('storage', (e) => {
+    if (e.key === 'wfm_employees') syncHeadcount();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>myWFM | Team Leader Dashboard</title>
+
+<style>
+:root {
+  --primary-purple:#bc13fe;
+  --bg-dark:#07070c;
+  --card-bg:#12121f;
+  --success:#00ff88;
+  --warning:#ffcc00;
+  --danger:#ff4d4d;
+  --text-muted:#a0a0c0;
+}
+body{
+  background:var(--bg-dark);
+  color:#fff;
+  font-family:'Segoe UI',sans-serif;
+  margin:0;
+  padding:20px;
+  display:grid;
+  grid-template-columns:350px 1fr;
+  gap:20px;
+}
+.sidebar,.main-view{display:flex;flex-direction:column;gap:20px}
+.card{
+  background:var(--card-bg);
+  border:1px solid rgba(188,19,254,.2);
+  border-radius:12px;
+  padding:20px;
+}
+.card-header{
+  font-size:.8rem;
+  color:var(--text-muted);
+  text-transform:uppercase;
+  margin-bottom:15px;
+  letter-spacing:1px;
+  font-weight:bold;
+}
+.metrics-grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:15px;
+}
+.metric-box{
+  text-align:center;
+  padding:15px;
+  background:rgba(188,19,254,.05);
+  border-radius:10px;
+  border:1px solid rgba(188,19,254,.1);
+}
+.metric-num{font-size:1.8rem;font-weight:bold;color:var(--primary-purple)}
+.task-item{
+  background:rgba(255,255,255,.03);
+  border-radius:8px;
+  padding:12px;
+  margin-bottom:10px;
+  border-left:4px solid var(--primary-purple);
+}
+.task-actions{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.btn-small{
+  padding:6px 12px;
+  border-radius:4px;
+  border:none;
+  font-size:.75rem;
+  cursor:pointer;
+  font-weight:bold;
+}
+.btn-approve{background:var(--success);color:#000}
+.btn-reject{background:var(--danger);color:#fff}
+.btn-notify{background:#333;color:#fff;width:100%}
+.tag{padding:2px 6px;border-radius:4px;font-size:.7rem;text-transform:uppercase}
+.tag-leave{background:rgba(255,77,77,.2);color:var(--danger)}
+.roster-table{width:100%;border-collapse:collapse;font-size:.85rem}
+.roster-table th,.roster-table td{padding:10px;border-bottom:1px solid #2a2a40}
+.risk-zone{color:var(--danger);font-weight:bold}
+.cancel-btn{
+  background:none;
+  border:1px solid var(--danger);
+  color:var(--danger);
+  padding:4px 8px;
+  border-radius:4px;
+  cursor:pointer;
+}
+.cancel-btn:hover{background:var(--danger);color:#fff}
+</style>
+</head>
+
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+
+  <div class="card">
+    <div class="card-header">Live Team Performance</div>
+    <div style="height:100px;display:flex;align-items:flex-end;gap:10px">
+      <div style="flex:1;background:var(--primary-purple);height:80%"></div>
+      <div style="flex:1;background:var(--primary-purple);height:60%;opacity:.7"></div>
+      <div style="flex:1;background:var(--primary-purple);height:95%"></div>
+      <div style="flex:1;background:var(--primary-purple);height:40%;opacity:.5"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">Shrinkage % (Live)</div>
+    <div>Daily <span style="color:var(--warning)">12.5%</span></div>
+    <div>Weekly <span style="color:var(--success)">8.2%</span></div>
+    <div>Monthly <span style="color:var(--primary-purple)">10.1%</span></div>
+  </div>
+
+  <!-- RESTORED FEATURE -->
+  <div class="card">
+    <div class="card-header">Shift Preferences (Notify Only)</div>
+    <div id="shift-notifications">
+      <div class="task-item">
+        <small>User-104 updated Mon/Tue shift preference.</small>
+        <div class="task-actions">
+          <button class="btn-small btn-notify"
+            onclick="this.closest('.task-item').remove()">Mark as Read</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- MAIN VIEW -->
+<div class="main-view">
+
+<div class="card metrics-grid">
+  <div class="metric-box"><span class="metric-num">15</span><small>Headcount</small></div>
+  <div class="metric-box"><span class="metric-num">12</span><small>Min Required</small></div>
+  <div class="metric-box"><span class="metric-num" id="live-avail">13</span><small>Live Available</small></div>
+  <div class="metric-box"><span class="metric-num" style="color:var(--success)">+1</span><small>Coverage Gap</small></div>
+</div>
+
+<div class="card">
+<div class="card-header">Pending Leave Requests</div>
+<div id="leave-tasks">
+
+<!-- STATIC DEMO TASK (RESTORED) -->
+<div class="task-item" id="task-1">
+  <strong>Atanu S.</strong>
+  <div class="task-actions">
+    <button class="btn-small btn-approve" onclick="resolveTask('task-1','Approved')">Approve</button>
+    <button class="btn-small btn-reject" onclick="resolveTask('task-1','Rejected')">Reject</button>
+
+    <select id="alt-task-1" style="background:#000;color:#fff;border:1px solid #444;font-size:.7rem">
+      <option value="">Alternative Date...</option>
+      <option value="Move to next week">Move to next week</option>
+      <option value="Suggest Half-day">Suggest Half-day</option>
+    </select>
+
+    <button class="btn-small" style="background:var(--primary-purple)"
+      onclick="suggestAlternative('task-1')">Suggest</button>
+
+    <button class="btn-small" style="background:var(--primary-purple)"
+      onclick="resolveTask('task-1','Escalated')">Escalate</button>
+  </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span>Team Roster: Live Availability & Risk Zones</span>
+        <span style="font-size: 0.7rem; color: var(--warning);">View: Monthly / Weekly</span>
+    </div>
+    <div style="overflow-x: auto;">
+        <table class="roster-table" style="min-width: 800px;">
+            <thead>
+                <tr id="roster-header">
+                    <th>Agent Name</th>
+                    </tr>
+            </thead>
+            <tbody id="team-roster-body">
+                </tbody>
+        </table>
+    </div>
+    <div style="margin-top: 15px; display: flex; gap: 20px; font-size: 0.7rem;">
+        <span><span style="color: var(--success);">●</span> Available</span>
+        <span><span style="color: var(--danger);">●</span> On Leave</span>
+        <span><span style="color: var(--warning);">●</span> Risk (Low Coverage)</span>
+    </div>
+</div>
+
+</div>
+</div>
+
+<!-- RESTORED FEATURE -->
+<div class="card">
+<div class="card-header">Team Roster & Risk Zone</div>
+<table class="roster-table">
+<tr><th>Agent</th><th>Status</th><th>Shift</th><th>Action</th></tr>
+<tr>
+  <td>Rahul M.</td>
+  <td><span class="tag tag-leave">On Leave</span></td>
+  <td>-</td>
+  <td><button class="cancel-btn" onclick="requestCancellation('Rahul M.')">Cancel Leave</button></td>
+</tr>
+<tr>
+  <td>Priya K.</td>
+  <td style="color:var(--success)">Available</td>
+  <td>Morning</td>
+  <td><button class="cancel-btn" style="opacity:.4">No Leave</button></td>
+</tr>
+<tr>
+  <td>Suresh V.</td>
+  <td class="risk-zone">Risk</td>
+  <td>Mid</td>
+  <td><button class="cancel-btn" style="opacity:.4">No Leave</button></td>
+</tr>
+</table>
+</div>
+
+</div>
+
+<script>
+setInterval(()=>{
+  const el=document.getElementById('live-avail');
+  el.innerText=Math.max(8,parseInt(el.innerText)+(Math.random()>.6?1:-1));
+},5000);
+
+/* CORE ACTIONS */
+function resolveTask(id,action){
+  const task=document.getElementById(id);
+  if(!task) return;
+
+  const decision={
+    id,
+    agent:task.querySelector("strong")?.innerText,
+    status:action,
+    resolvedAt:new Date().toISOString()
+  };
+
+  localStorage.setItem("LEAVE_DECISION",JSON.stringify(decision));
+  window.dispatchEvent(new Event("leave-update"));
+  localStorage.removeItem("PENDING_LEAVE_REQUEST");
+
+  task.style.opacity=.4;
+  setTimeout(()=>task.remove(),400);
+}
+
+function suggestAlternative(id){
+  const select=document.getElementById(`alt-${id}`);
+  if(!select || !select.value) return alert("Select alternative");
+
+  const task=document.getElementById(id);
+  const payload={
+    id,
+    agent:task.querySelector("strong")?.innerText,
+    status:"Alternative Suggested",
+    suggestion:select.value
+  };
+
+  localStorage.setItem("AGENT_ACTION_TASK",JSON.stringify(payload));
+  window.dispatchEvent(new Event("leave-update"));
+  task.remove();
+}
+
+function requestCancellation(name){
+  const r=prompt(`Reason to cancel ${name}'s leave:`,"Low coverage");
+  if(r) alert(`Cancellation request sent to ${name}`);
+}
+
+/* DYNAMIC AGENT → TL */
+window.addEventListener("load",()=>{
+  const data=localStorage.getItem("PENDING_LEAVE_REQUEST");
+  if(!data) return;
+
+  const req=JSON.parse(data);
+  if(document.getElementById(req.id)) return;
+
+  const box=document.getElementById("leave-tasks");
+  const clone=document.getElementById("task-1").cloneNode(true);
+  clone.id=req.id;
+  clone.querySelector("strong").innerText=req.agent;
+
+  clone.querySelectorAll("button").forEach(btn=>{
+    if(btn.innerText==="Suggest"){
+      btn.onclick=()=>suggestAlternative(req.id);
+    }else{
+      btn.onclick=()=>resolveTask(req.id,btn.innerText);
+    }
+  });
+  clone.querySelector("select").id=`alt-${req.id}`;
+
+  box.prepend(clone);
+});
+function buildTeamRoster() {
+        const header = document.getElementById('roster-header');
+        const body = document.getElementById('team-roster-body');
+        const agents = ["Atanu S.", "Rahul M.", "Priya K.", "Suresh V.", "Ananya R."];
+        
+        // Create headers for 15 days
+        for(let d=1; d<=15; d++) {
+            let th = document.createElement('th');
+            th.innerText = d;
+            header.appendChild(th);
+        }
+
+        // Create rows for each agent
+        agents.forEach(name => {
+            let tr = document.createElement('tr');
+            tr.innerHTML = `<td><strong>${name}</strong></td>`;
+            
+            for(let d=1; d<=15; d++) {
+                let statusRand = Math.random();
+                let cellContent = "";
+                
+                if(statusRand < 0.1) {
+                    cellContent = `<span style="color:var(--danger)">L</span>`; // Leave 
+                } else if(statusRand < 0.2) {
+                    cellContent = `<span style="color:var(--warning)">M</span>`; // Morning Shift [cite: 15]
+                } else {
+                    cellContent = `<span style="color:var(--success)">A</span>`; // Available
+                }
+                
+                tr.innerHTML += `<td style="text-align:center; border: 1px solid #2a2a40;">${cellContent}</td>`;
+            }
+            body.appendChild(tr);
+        });
+    }
+
+    // Call this inside window.onload
+    buildTeamRoster();
+    // Listener for Global Alerts from WFM Admin
+window.addEventListener('storage', (e) => {
+    if (e.key === 'wfm_global_alert') {
+        const alertData = JSON.parse(e.newValue);
+        displayGlobalPopup(alertData);
+    }
+});
+
+function displayGlobalPopup(data) {
+    // Create a high-priority emergency overlay
+    const overlay = document.createElement('div');
+    overlay.style.cssText = `
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(255, 0, 0, 0.2); backdrop-filter: blur(5px);
+        display: flex; justify-content: center; align-items: center; z-index: 9999;
+    `;
+
+    overlay.innerHTML = `
+        <div style="background: #000; border: 2px solid #ff4d4d; padding: 30px; border-radius: 15px; 
+                    box-shadow: 0 0 50px #ff4d4d; text-align: center; max-width: 400px;">
+            <h2 style="color: #ff4d4d; margin-top: 0; letter-spacing: 2px;">⚠️ CRITICAL SYSTEM ALERT</h2>
+            <p style="font-size: 1.2rem; margin: 20px 0;">${data.text}</p>
+            <small style="color: #888;">Sent at: ${data.time}</small>
+            <button onclick="this.parentElement.parentElement.remove()" 
+                    style="margin-top: 25px; padding: 10px 20px; background: #ff4d4d; color: #fff; 
+                           border: none; border-radius: 5px; cursor: pointer; font-weight: bold; width: 100%;">
+                ACKNOWLEDGE & CLOSE
+            </button>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+}
+function syncHeadcount() {
+    const employeeList = JSON.parse(localStorage.getItem('wfm_employees')) || [];
+    const totalCount = employeeList.length + 5; // Adding 5 to account for your initial dummy data
+    
+    // Update any element with these IDs if they exist on the current page
+    const countDisplay = document.querySelector('.metric-num'); // First metric usually is Headcount
+    if (countDisplay) {
+        countDisplay.innerText = totalCount;
+    }
+
+    // If a roster table exists on this page, add the new rows
+    const rosterBody = document.getElementById('team-roster-body') || document.getElementById('roster-body');
+    if (rosterBody) {
+        // Only append the NEWLY added employees
+        employeeList.forEach(emp => {
+            if (!document.getElementById(emp.id)) {
+                const tr = document.createElement('tr');
+                tr.id = emp.id;
+                tr.innerHTML = `<td><strong>${emp.name}</strong></td>` + 
+                               `<td>${emp.status}</td>` + 
+                               `<td>${emp.shift}</td>`;
+                rosterBody.appendChild(tr);
+            }
+        });
+    }
+}
+
+// Run sync on load and whenever storage changes
+window.onload = () => {
+    if(typeof buildTeamRoster === 'function') buildTeamRoster(); // Your existing function
+    syncHeadcount();
+};
+
+window.addEventListener('storage', (e) => {
+    if (e.key === 'wfm_employees') syncHeadcount();
+});
+</script>
+
+</body>
+</html>

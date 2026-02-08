@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>myWFM | Agent Dashboard</title>
+    <style>
+        :root {
+            --primary-purple: #bc13fe;
+            --bg-dark: #07070c;
+            --card-bg: #12121f;
+            --success: #00ff88;
+            --warning: #ffcc00;
+            --danger: #ff4d4d;
+            --text-muted: #a0a0c0;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #fff;
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 20px;
+        }
+
+        /* Notifications */
+        #notification-toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--card-bg);
+            border-left: 4px solid var(--primary-purple);
+            padding: 15px 25px;
+            border-radius: 5px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            display: none;
+            z-index: 1000;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+
+        /* Left Sidebar: Summary */
+        .sidebar { display: flex; flex-direction: column; gap: 20px; }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid rgba(188, 19, 254, 0.2);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .card-header { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 15px; letter-spacing: 1px; }
+
+        .stat-row { display: flex; justify-content: space-between; margin-bottom: 10px; }
+        .stat-val { color: var(--primary-purple); font-weight: bold; }
+
+        /* Performance Card */
+        .live-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background: var(--success);
+            border-radius: 50%;
+            margin-right: 5px;
+            box-shadow: 0 0 10px var(--success);
+        }
+
+        /* Main Content */
+        .main-view { display: flex; flex-direction: column; gap: 20px; }
+
+        .metrics-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+        }
+
+        .metric-box { text-align: center; padding: 15px; background: rgba(188, 19, 254, 0.05); border-radius: 10px; }
+        .metric-num { font-size: 1.5rem; font-weight: bold; display: block; }
+
+        /* Calendar Styling */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+            margin-top: 15px;
+        }
+
+        .day-box {
+            aspect-ratio: 1;
+            background: #1a1a2e;
+            border-radius: 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.2s;
+            position: relative;
+            font-size: 0.9rem;
+        }
+
+        .day-box:hover { border: 1px solid var(--primary-purple); }
+        .day-box.selected { background: var(--primary-purple); color: white; }
+        .day-box.red { border-bottom: 3px solid var(--danger); cursor: not-allowed; }
+        .day-box.amber { border-bottom: 3px solid var(--warning); }
+        .day-box.green { border-bottom: 3px solid var(--success); }
+        .locked-icon { font-size: 0.6rem; color: var(--danger); }
+
+        .slot-count { font-size: 0.7rem; margin-top: 4px; opacity: 0.7; }
+
+        /* Action Buttons */
+        .btn-action {
+            width: 100%;
+            padding: 12px;
+            margin-top: 15px;
+            border-radius: 8px;
+            border: none;
+            background: var(--primary-purple);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            opacity: 0.5;
+            pointer-events: none;
+        }
+        .btn-action.active { opacity: 1; pointer-events: auto; box-shadow: 0 0 15px var(--primary-purple); }
+
+        /* Shift Dropdown Table */
+        .shift-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.8rem; }
+        .shift-table th, .shift-table td { padding: 8px; border: 1px solid #2a2a40; text-align: left; }
+        select.shift-pref { background: #07070c; color: #fff; border: 1px solid #333; border-radius: 4px; width: 100%; }
+    </style>
+</head>
+<body>
+
+<div id="notification-toast"></div>
+
+<div class="sidebar">
+    <div class="card">
+        <div class="card-header">Leave Summary</div>
+        <div class="stat-row"><span>Annual Balance</span><span class="stat-val">24 Days</span></div>
+        <div class="stat-row"><span>Consumed</span><span class="stat-val">08 Days (33%)</span></div>
+        <div class="stat-row"><span>Leave Taker Rank</span><span class="stat-val">#14 / 45</span></div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><span class="live-indicator"></span> Team Live Feed</div>
+        <div id="live-feed" style="font-size: 0.8rem; color: var(--text-muted);">
+            <p>User-421: Booking 24-Oct...</p>
+            <p>User-109: Shift Swapped...</p>
+        </div>
+    </div>
+</div>
+
+<div class="main-view">
+    <div class="card metrics-bar">
+        <div class="metric-box"><span class="metric-num">45</span><small>Min Required</small></div>
+        <div class="metric-box"><span class="metric-num" id="live-avail">48</span><small>Live Available</small></div>
+        <div class="metric-box"><span class="metric-num" style="color:var(--success)">+3</span><small>Coverage Gap</small></div>
+        <div class="metric-box"><span class="metric-num">94%</span><small>SLA Forecast</small></div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Leave Planner & Availability</div>
+        <div class="calendar-grid" id="calendar">
+            </div>
+        <button id="applyLeaveBtn" class="btn-action" onclick="submitRequest('Leave')">Apply for Selected Dates</button>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Shift & Weekly Off Preference</div>
+        <table class="shift-table">
+            <thead>
+                <tr><th>Team Member</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th></tr>
+            </thead>
+            <tbody id="roster-body">
+                </tbody>
+        </table>
+        <button id="applyShiftBtn" class="btn-action active" onclick="submitRequest('Shift')">Submit Shift Preference</button>
+    </div>
+</div>
+
+<script>
+    let selectedDates = [];
+
+    // Initialize Calendar with Dummy Capacity Logic [cite: 9, 13]
+    function initCalendar() {
+        const cal = document.getElementById('calendar');
+        for(let i = 1; i <= 31; i++) {
+            const day = document.createElement('div');
+            day.className = 'day-box';
+            
+            // Randomize availability status
+            const rand = Math.random();
+            let status = 'green';
+            let slots = Math.floor(Math.random() * 5) + 5;
+            
+            if(rand < 0.2) { status = 'red'; slots = 0; day.innerHTML = `<span class="locked-icon">🔒</span>`; }
+            else if(rand < 0.5) { status = 'amber'; slots = Math.floor(Math.random() * 3) + 1; }
+            
+            day.classList.add(status);
+            day.innerHTML += `<span>${i}</span><span class="slot-count">${slots} left</span>`;
+            
+            if(status !== 'red') {
+                day.onclick = () => toggleDate(day, i);
+            }
+            cal.appendChild(day);
+        }
+    }
+
+    function toggleDate(el, date) {
+        if(selectedDates.includes(date)) {
+            selectedDates = selectedDates.filter(d => d !== date);
+            el.classList.remove('selected');
+        } else {
+            selectedDates.push(date);
+            el.classList.add('selected');
+        }
+        document.getElementById('applyLeaveBtn').classList.toggle('active', selectedDates.length > 0);
+    }
+
+    // Shift Preference Logic - Limit to 2 Weekly Offs [cite: 14, 15]
+    function initRoster() {
+        const tbody = document.getElementById('roster-body');
+        const members = ["(Me) Atanu S.", "Rahul M.", "Priya K.", "Suresh V."];
+        
+        members.forEach((name, idx) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${name}</td>` + Array(5).fill(0).map(() => `
+                <td>
+                    <select class="shift-pref" ${idx > 0 ? 'disabled' : ''} onchange="validateWeeklyOff(this)">
+                        <option>Morning (08:00)</option>
+                        <option>Mid (13:00)</option>
+                        <option>Night (22:00)</option>
+                        <option value="WO">Weekly Off</option>
+                    </select>
+                </td>
+            `).join('');
+            tbody.appendChild(tr);
+        });
+    }
+
+    function validateWeeklyOff(select) {
+        const row = select.closest('tr');
+        const woCount = Array.from(row.querySelectorAll('select')).filter(s => s.value === 'WO').length;
+        if(woCount > 2) {
+            // [cite: 14]
+            alert("Error: Maximum 2 Weekly Offs allowed per week.");
+            select.value = "Morning (08:00)";
+        }
+    }
+
+    // Live Data Simulation 
+    setInterval(() => {
+        const avail = document.getElementById('live-avail');
+        const change = Math.random() > 0.5 ? 1 : -1;
+        avail.innerText = Math.max(40, parseInt(avail.innerText) + change);
+        
+        const feed = document.getElementById('live-feed');
+        const users = ["User-88", "User-21", "User-304"];
+        const actions = ["applied for leave", "changed shift", "requested swap"];
+        feed.innerHTML = `<p>${users[Math.floor(Math.random()*3)]} ${actions[Math.floor(Math.random()*3)]}...</p>` + feed.innerHTML;
+    }, 4000);
+
+    function submitRequest(type) {
+    if(type !== "Leave") return;
+
+    const request = {
+        id: "LR-" + Date.now(),
+        agent: "Atanu S.",
+        dates: [...selectedDates],
+        reason: "Personal / Planned",
+        status: "Pending",
+        createdAt: new Date().toISOString()
+    };
+
+    // 🔴 CRITICAL: write to shared system state
+    localStorage.setItem("PENDING_LEAVE_REQUEST", JSON.stringify(request));
+
+    const toast = document.getElementById('notification-toast');
+    toast.innerText = "Leave request submitted to Team Leader";
+    toast.style.display = 'block';
+
+    setTimeout(() => toast.style.display = 'none', 3000);
+
+    // Reset UI
+    selectedDates = [];
+    document.querySelectorAll('.day-box.selected')
+        .forEach(d => d.classList.remove('selected'));
+    document.getElementById('applyLeaveBtn').classList.remove('active');
+}
+
+
+    window.onload = () => {
+        initCalendar();
+        initRoster();
+    };
+    // 🔴 LISTEN FOR TL DECISION
+window.addEventListener("storage", e => {
+    if(e.key !== "LEAVE_DECISION") return;
+
+    const decision = JSON.parse(e.newValue);
+    const toast = document.getElementById('notification-toast');
+
+    if(decision.status === "Approved"){
+        toast.innerText = `✅ Leave approved for dates: ${decision.dates.join(", ")}`;
+        applyApprovedLeave(decision.dates);
+    } else {
+        toast.innerText = `❌ Leave ${decision.status}. Please contact your TL.`;
+    }
+
+    toast.style.display = 'block';
+    setTimeout(() => toast.style.display = 'none', 4000);
+});
+function applyApprovedLeave(dates){
+    dates.forEach(date => {
+        document.querySelectorAll('.day-box').forEach(day => {
+            if(day.innerText.includes(date)){
+                day.classList.remove('green','amber');
+                day.classList.add('red');
+                day.innerHTML = `<span class="locked-icon">🔒</span><span>${date}</span>`;
+            }
+        });
+    });
+
+    // Update leave summary (simple demo logic)
+    const consumed = document.querySelector('.stat-val');
+    if(consumed){
+        consumed.innerText = "09 Days (37%)";
+    }
+}
+// 🔴 LISTEN FOR TL SUGGESTION
+window.addEventListener("storage", e => {
+    if(e.key !== "AGENT_ACTION_TASK") return;
+
+    const task = JSON.parse(e.newValue);
+
+    const card = document.createElement("div");
+    card.className = "card";
+    card.style.border = "1px solid var(--warning)";
+    card.innerHTML = `
+      <h4>⚠️ Action Required</h4>
+      <p>TL suggested: <b>${task.suggestion}</b></p>
+
+      <button onclick="acceptAlternative()">Accept</button>
+      <button onclick="requestDiscussion()">Request Discussion</button>
+      <button onclick="escalateToManager()">Escalate</button>
+    `;
+
+    document.querySelector(".main-view").prepend(card);
+});
+function acceptAlternative(){
+    notify("Alternative accepted. Leave updated.");
+    localStorage.removeItem("AGENT_ACTION_TASK");
+}
+
+function requestDiscussion(){
+    const task = JSON.parse(localStorage.getItem("AGENT_ACTION_TASK"));
+    task.status = "Discussion Requested";
+
+    localStorage.setItem("MANAGER_ESCALATION", JSON.stringify(task));
+    localStorage.removeItem("AGENT_ACTION_TASK");
+
+    notify("Discussion requested. Manager notified.");
+}
+
+function escalateToManager(){
+    const task = JSON.parse(localStorage.getItem("AGENT_ACTION_TASK"));
+    task.status = "Escalated by Agent";
+
+    localStorage.setItem("MANAGER_ESCALATION", JSON.stringify(task));
+    localStorage.removeItem("AGENT_ACTION_TASK");
+
+    notify("Escalated to Manager.");
+}
+function notify(msg){
+    const toast = document.getElementById('notification-toast');
+    toast.innerText = msg;
+    toast.style.display = 'block';
+    setTimeout(() => toast.style.display = 'none', 3000);
+}
+
+
+</script>
+</body>
+</html>

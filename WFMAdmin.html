@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>myWFM | WFM Admin Control</title>
+    <style>
+        :root {
+            --primary-purple: #bc13fe;
+            --bg-dark: #050508;
+            --card-bg: #0f0f1a;
+            --success: #00ff88;
+            --danger: #ff4d4d;
+            --admin-gold: #ffcc00;
+            --text-muted: #8080a0;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #fff;
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 20px;
+        }
+
+        .sidebar, .main-view { display: flex; flex-direction: column; gap: 20px; }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid rgba(255, 204, 0, 0.2);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        .card-header { font-size: 0.8rem; color: var(--admin-gold); text-transform: uppercase; margin-bottom: 15px; letter-spacing: 2px; font-weight: bold; }
+
+        /* Admin Controls */
+        .control-group { margin-bottom: 15px; }
+        label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 5px; }
+        input, select { width: 100%; padding: 10px; background: #000; border: 1px solid #333; color: #fff; border-radius: 5px; box-sizing: border-box; }
+        
+        .btn-update { width: 100%; padding: 12px; background: var(--admin-gold); color: #000; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+
+        /* Graph Simulation */
+        .graph-container { height: 180px; position: relative; border-bottom: 2px solid #333; border-left: 2px solid #333; margin-top: 20px; }
+        .line-forecast { position: absolute; width: 100%; height: 2px; background: var(--admin-gold); top: 50%; opacity: 0.5; }
+        .live-stream { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; overflow: hidden; }
+
+        /* ID Generation Form */
+        .id-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        /* Access List */
+        .user-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #222; font-size: 0.85rem; }
+        .role-badge { padding: 2px 6px; border-radius: 3px; font-size: 0.7rem; background: #333; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <div class="card">
+        <div class="card-header">Global Capacity Logic</div>
+        <div class="control-group">
+            <label>Global Min Headcount</label>
+            <input type="number" id="global-min" value="850">
+        </div>
+        <div class="control-group">
+            <label>Shrinkage Buffer (%)</label>
+            <input type="number" id="shrink-buffer" value="15">
+        </div>
+        <button class="btn-update" onclick="applyGlobal()">Apply To All Levels</button>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Forecast vs Actuals (Live)</div>
+        <div class="graph-container">
+            <div class="line-forecast"></div>
+            <canvas id="liveChart" style="width:100%; height:100%;"></canvas>
+        </div>
+        <div style="text-align:center; font-size:0.7rem; color:var(--admin-gold); margin-top:10px;">
+            Gold: Forecast | <span style="color:var(--success)">Green: Actuals</span>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Critical Site Alert</div>
+        <textarea id="alert-msg" placeholder="Type message to all agents..." style="width:100%; height:60px; background:#000; color:var(--danger); border:1px solid #444; border-radius:5px; padding:5px;"></textarea>
+        <button class="btn-update" style="background:var(--danger); color:white;" onclick="sendAlert()">Broadcast Message</button>
+    </div>
+</div>
+
+<div class="main-view">
+    <div class="card">
+        <div class="card-header">Identity & Access Management (IAM)</div>
+        <div class="id-grid">
+            <input type="text" id="fname" placeholder="First Name">
+            <input type="text" id="lname" placeholder="Last Name">
+            <input type="email" id="email" placeholder="Email Address" style="grid-column: span 2;">
+            <select id="new-role">
+                <option value="Agent">Role: Agent</option>
+                <option value="TL">Role: Team Leader</option>
+                <option value="Manager">Role: Manager</option>
+            </select>
+            <select id="tag-tl">
+                <option>Tag to TL: Rajesh</option>
+                <option>Tag to TL: Simran</option>
+            </select>
+        </div>
+        <button class="btn-update" onclick="generateID()">Generate ID & Provision Access</button>
+        <div id="id-result" style="margin-top:15px; font-family:monospace; color:var(--success); text-align:center;"></div>
+    </div>
+
+    <div class="card">
+        <div class="card-header" style="display:flex; justify-content:space-between;">
+            <span>System User Access List</span>
+            <button onclick="exportCSV()" style="background:none; border:1px solid var(--admin-gold); color:var(--admin-gold); cursor:pointer; font-size:0.7rem; border-radius:3px;">Export CSV</button>
+        </div>
+        <div id="user-registry">
+            <div class="user-row">
+                <span>Atanu S. (EMP0921)</span>
+                <div>
+                    <span class="role-badge">Agent</span>
+                    <button style="color:var(--danger); background:none; border:none; cursor:pointer; margin-left:10px;">Revoke</button>
+                </div>
+            </div>
+            <div class="user-row">
+                <span>Rajesh K. (TL4401)</span>
+                <div>
+                    <span class="role-badge" style="color:var(--admin-gold)">Team Lead</span>
+                    <button style="color:var(--danger); background:none; border:none; cursor:pointer; margin-left:10px;">Revoke</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Interval-wise Performance Stream</div>
+        <div style="font-size: 0.8rem; overflow-y: auto; height: 100px;" id="stream-log">
+            <div style="color:var(--text-muted)">[11:00] Site Shrinkage: 12.4% | SLA: 94.1%</div>
+            <div style="color:var(--text-muted)">[11:30] Site Shrinkage: 13.1% | SLA: 92.8%</div>
+        </div>
+    </div>
+    <div class="card">
+    <div class="card-header">
+        <span>Team Roster: Live Availability & Risk Zones</span>
+        <span style="font-size: 0.7rem; color: var(--warning);">View: Monthly / Weekly</span>
+    </div>
+    <div style="overflow-x: auto;">
+        <table class="roster-table" style="min-width: 800px;">
+            <thead>
+                <tr id="roster-header">
+                    <th>Agent Name</th>
+                    </tr>
+            </thead>
+            <tbody id="team-roster-body">
+                </tbody>
+        </table>
+    </div>
+    <div style="margin-top: 15px; display: flex; gap: 20px; font-size: 0.7rem;">
+        <span><span style="color: var(--success);">●</span> Available</span>
+        <span><span style="color: var(--danger);">●</span> On Leave</span>
+        <span><span style="color: var(--warning);">●</span> Risk (Low Coverage)</span>
+    </div>
+</div>
+</div>
+
+<script>
+    function applyGlobal() {
+        const min = document.getElementById('global-min').value;
+        const buf = document.getElementById('shrink-buffer').value;
+        alert(`Global Update Successful: System calibrated for Min ${min} heads with ${buf}% buffer.`);
+    }
+
+    function generateID() {
+    const fname = document.getElementById('fname').value;
+    const role = document.getElementById('new-role').value;
+    const tagTL = document.getElementById('tag-tl').value;
+    
+    if(!fname) return alert("Enter name first!");
+    
+    const newID = "EMP" + Math.floor(1000 + Math.random() * 9000);
+    
+    // Create the employee object
+    const newEmployee = {
+        name: fname,
+        id: newID,
+        role: role,
+        reportingTo: tagTL,
+        status: 'Available',
+        shift: 'Morning (08:00)'
+    };
+
+    // Save to shared Storage
+    let employeeList = JSON.parse(localStorage.getItem('wfm_employees')) || [];
+    employeeList.push(newEmployee);
+    localStorage.setItem('wfm_employees', JSON.stringify(employeeList));
+
+    document.getElementById('id-result').innerText = `SUCCESS: Generated ID ${newID} for ${fname}.`;
+    
+    // Refresh local list and notify other tabs
+    renderAdminRegistry();
+}
+
+    function sendAlert() {
+    const msg = document.getElementById('alert-msg').value;
+    if(msg) {
+        // Save message to localStorage with a timestamp to trigger 'storage' events
+        const alertData = {
+            text: msg,
+            time: new Date().toLocaleTimeString(),
+            id: Math.random() // Ensures every message is seen as "new"
+        };
+        localStorage.setItem('wfm_global_alert', JSON.stringify(alertData));
+        alert("BROADCAST SENT: All active UIs will now display this alert.");
+    }
+}
+
+    function exportCSV() {
+        alert("Generating Performance_Report.csv... Download started.");
+    }
+
+    // Canvas drawing for live performance graph
+    const canvas = document.getElementById('liveChart');
+    const ctx = canvas.getContext('2d');
+    let points = Array(20).fill(50);
+
+    function drawGraph() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = '#00ff88';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, points[0]);
+        
+        for(let i=1; i<points.length; i++) {
+            ctx.lineTo((canvas.width/points.length) * i, points[i]);
+        }
+        ctx.stroke();
+        
+        // Shift points for live feel
+        points.shift();
+        points.push(Math.floor(Math.random() * 60 + 20));
+        
+        const log = document.getElementById('stream-log');
+        const entry = document.createElement('div');
+        entry.style.color = 'var(--text-muted)';
+        entry.innerText = `[${new Date().toLocaleTimeString()}] Live Actuals: ${100 - points[19]}% against Forecast.`;
+        log.prepend(entry);
+    }
+
+    setInterval(drawGraph, 3000);
+    function buildTeamRoster() {
+        const header = document.getElementById('roster-header');
+        const body = document.getElementById('team-roster-body');
+        const agents = ["Atanu S.", "Rahul M.", "Priya K.", "Suresh V.", "Ananya R."];
+        
+        // Create headers for 15 days
+        for(let d=1; d<=15; d++) {
+            let th = document.createElement('th');
+            th.innerText = d;
+            header.appendChild(th);
+        }
+
+        // Create rows for each agent
+        agents.forEach(name => {
+            let tr = document.createElement('tr');
+            tr.innerHTML = `<td><strong>${name}</strong></td>`;
+            
+            for(let d=1; d<=15; d++) {
+                let statusRand = Math.random();
+                let cellContent = "";
+                
+                if(statusRand < 0.1) {
+                    cellContent = `<span style="color:var(--danger)">L</span>`; // Leave 
+                } else if(statusRand < 0.2) {
+                    cellContent = `<span style="color:var(--warning)">M</span>`; // Morning Shift [cite: 15]
+                } else {
+                    cellContent = `<span style="color:var(--success)">A</span>`; // Available
+                }
+                
+                tr.innerHTML += `<td style="text-align:center; border: 1px solid #2a2a40;">${cellContent}</td>`;
+            }
+            body.appendChild(tr);
+        });
+    }
+
+    // Call this inside window.onload
+    buildTeamRoster();
+</script>
+</body>
+</html>
